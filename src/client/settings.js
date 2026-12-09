@@ -350,28 +350,45 @@ const release = (key) => familyApi.cooldown(key === undefined ? {} : { key }).th
 
       h('section', { className: 'mpc-sec' }, h(Fold, { id: 'models', ...foldProps, title: h('h3', null, tr('models.title')) },
         h('div', { className: 'mpc-hint' }, tr('models.hint')),
-        h('div', { className: 'mpc-cards' }, groups.map((g) => h('div', { key: g.id, className: 'mpc-card' },
-          h(Fold, { id: 'models:' + g.id, ...foldProps, title: h('span', { className: 'mpc-sub', title: g.id }, cfg.providers[g.id]?.name ?? g.name), summary: tr('models.count', { count: g.models.length }),
-            actions: (() => {
-              const keys = g.models.map((m) => modelKey(g.id, m.id))
-              const hiddenCount = keys.filter((k) => cfg.models[k]?.hidden === true).length
-              const all = keys.length > 0 && hiddenCount === keys.length
-              return h(EyeToggle, { hidden: all, partial: hiddenCount > 0 && !all, label: tr(all ? 'models.showAll' : 'models.hideAll'),
-                onToggle: () => edit((c) => setModelsHidden(c, keys, !all)) })
-            })() },
-          h('div', { className: 'mpc-model mpc-modelHead' }, ['name', 'suffix', 'partition', 'hide'].map((k) => h('span', { key: k }, tr(`models.col.${k}`)))),
-          g.models.map((m) => {
-            const key = modelKey(g.id, m.id)
-            const ov = cfg.models[key] ?? {}
-            const set = (patch) => edit((c) => setModelOverride(c, key, patch))
-            const setCap = (cap) => set({ suffix: cap })
-            return h('div', { key: m.id, className: 'mpc-model' },
-              h(CommitInput, { value: ov.name ?? m.name, restore: m.name, title: m.name, onCommit: (v) => set({ name: v.trim() === m.name ? undefined : v.trim() }) }),
-              h(CapCell, { cap: ov.suffix, onChange: setCap, tr }),
-              h('select', { value: ov.partition ?? '', onChange: (e) => set({ partition: e.target.value }) },
-                h('option', { value: '' }, tr('models.noPartition')), cfg.partitions.map((p) => h('option', { key: p.id, value: p.id }, p.name))),
-              h('div', { className: 'mpc-modelHide' }, h(EyeToggle, { hidden: ov.hidden === true, onToggle: () => set({ hidden: ov.hidden !== true }), label: tr(ov.hidden === true ? 'action.unhide' : 'action.hide') })))
-          }))))))),
+        h('div', { className: 'mpc-cards' }, sectionIds.map((sid) => {
+          const isPartition = sid.startsWith(PARTITION_PREFIX)
+          const pid = isPartition ? sid.slice(PARTITION_PREFIX.length) : undefined
+          const partition = isPartition ? cfg.partitions.find((p) => p.id === pid) : undefined
+          const group = isPartition ? undefined : groupById.get(sid)
+          // A partition card aggregates its members from every provider; a provider card keeps the catalog order.
+          const items = isPartition
+            ? sortEntries(groups.flatMap((g) => g.models.filter((m) => (cfg.models[modelKey(g.id, m.id)]?.partition ?? '') === pid).map((m) => { const key = modelKey(g.id, m.id); return { group: g, model: m, key, name: cfg.models[key]?.name ?? m.name } })), cfg.sort.bySection[sid] ?? cfg.sort.default, cfg.order[sid])
+            : (group !== undefined ? group.models.map((m) => ({ group, model: m })) : [])
+          const keys = items.map(({ group: g, model: m }) => modelKey(g.id, m.id))
+          const title = isPartition ? (partition?.name ?? pid) : (cfg.providers[sid]?.name ?? group?.name ?? sid)
+          return h('div', { key: sid, className: 'mpc-card' },
+            h(Fold, { id: 'models:' + sid, ...foldProps, title: h('span', null, h('span', { className: 'mpc-sub', title: sid }, title), h('span', { className: 'mpc-kind', style: { marginLeft: 8 } }, tr(isPartition ? 'sections.partition' : 'sections.provider'))), summary: tr('models.count', { count: items.length }),
+              actions: (() => {
+                const hiddenCount = keys.filter((k) => cfg.models[k]?.hidden === true).length
+                const all = keys.length > 0 && hiddenCount === keys.length
+                return h(EyeToggle, { hidden: all, partial: hiddenCount > 0 && !all, label: tr(all ? 'models.showAll' : 'models.hideAll'),
+                  onToggle: () => edit((c) => setModelsHidden(c, keys, !all)) })
+              })() },
+            h('div', { className: 'mpc-model mpc-modelHead' }, ['name', 'suffix', 'partition', 'hide'].map((k) => h('span', { key: k }, tr(`models.col.${k}`)))),
+            items.map(({ group: g, model: m }) => {
+              const key = modelKey(g.id, m.id)
+              const ov = cfg.models[key] ?? {}
+              const set = (patch) => edit((c) => setModelOverride(c, key, patch))
+              const setCap = (cap) => set({ suffix: cap })
+              return h('div', { key: m.id, className: 'mpc-model' },
+                h(CommitInput, { value: ov.name ?? m.name, restore: m.name, title: m.name, onCommit: (v) => set({ name: v.trim() === m.name ? undefined : v.trim() }) }),
+                h(CapCell, { cap: ov.suffix, onChange: setCap, tr }),
+                h('select', { value: ov.partition ?? '', onChange: (e) => set({ partition: e.target.value }) },
+                  h('option', { value: '' }, tr('models.noPartition')), cfg.partitions.map((p) => h('option', { key: p.id, value: p.id }, p.name))),
+                h('div', { className: 'mpc-modelHide' }, h(EyeToggle, { hidden: ov.hidden === true, onToggle: () => set({ hidden: ov.hidden !== true }), label: tr(ov.hidden === true ? 'action.unhide' : 'action.hide') })))
+            }),
+            isPartition && items.length === 0 && h('div', { className: 'mpc-hint' }, tr('models.emptyPartition', { name: title }))
+          )
+        )
+      })
+    )
+  )
+),
 
       h('section', { className: 'mpc-sec' }, h(Fold, { id: 'preview', ...foldProps, title: h('h3', null, tr('preview.title')) },
         h('div', { className: 'mpc-hint' }, tr('preview.hint')),

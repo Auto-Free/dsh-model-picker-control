@@ -89,6 +89,7 @@ function ModelPreview({ groups, cfg, tr, onMove, onMoveTo, onMerge, onTempHide, 
   const exhausted = React.useMemo(() => Object.keys(cooldowns ?? {}).filter((k) => cooldowns[k] > Date.now()), [cooldowns])
   const built = React.useMemo(() => buildSections(groups, cfg, {
     includeTempHidden: true,
+    includeEmpty: true,
     exhausted,
     providerLabel: (g) => (g.id === 'deepseek-account' ? accountName : g.name),
   }), [groups, cfg, accountName, exhausted])

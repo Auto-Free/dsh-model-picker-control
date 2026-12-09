@@ -237,7 +237,7 @@ function sortEntries(entries, mode, order) {
  * Build the displayed sections.
  * @param groups host catalog groups [{id,name,models:[{id,name,reasoning?}]}]
  * @param rawConfig stored (possibly partial) config
- * @param opts { providerLabel?: (group)=>string, includeTempHidden?: boolean, families?: boolean,
+ * @param opts { providerLabel?: (group)=>string, includeTempHidden?: boolean, includeEmpty?: boolean, families?: boolean,
  *   exhausted?: Set<modelKey>|string[], current?: modelKey } includeTempHidden keeps temporarily hidden models (flagged
  *   `tempHidden`) in place; the settings preview uses it so they can be shown again. `families: false` shows every
  *   member as a plain model (the /model popup cannot select a folder). `exhausted` greys family members; `current` is
@@ -322,7 +322,7 @@ export function buildSections(groups, rawConfig, opts = {}) {
   // New (unordered) partitions go before an unordered provider, which matches ids' construction above only when sectionOrder is empty.
   const sections = ids.map((id) => byId.get(id)).filter((s) => !s.hidden)
   for (const s of sections) s.entries = sortEntries(s.entries, config.sort.bySection[s.id] ?? config.sort.default, config.order[s.id])
-  return finish(sections.filter((s) => s.entries.length > 0), config, groups)
+  return finish(opts.includeEmpty ? sections.filter((s) => s.entries.length > 0 || s.kind === 'partition') : sections.filter((s) => s.entries.length > 0), config, groups)
 }
 
 function makeEntry(group, model, providerName, ov, name) {
